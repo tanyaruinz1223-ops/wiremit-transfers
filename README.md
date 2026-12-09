@@ -15,11 +15,12 @@ are enforced twice, once in the API (clear error messages) and once in the
 database (constraints), and the tests run against the real `schema.sql`.
 
 I also added a **simple web page** at http://localhost:3000/ where a customer
-can send, view, filter and cancel their transfers and add recipients, because I have web experience and it makes the
-service easy to try. It is one plain HTML file with no build step, and it shows
+can send, view, filter and cancel their transfers and add recipients, because
+I have web experience and it makes the service easy to try. It is one plain HTML file with no build step, and it shows
 the API's own error messages, so all the checking stays in the API.
 
-Docker and CI are covered at a working level.
+Docker and CI are covered at a working level: CI runs the tests on every push
+and also starts the whole stack with Docker Compose and calls the API.
 
 ## How to start the service
 
@@ -45,6 +46,22 @@ npm install
 cp .env.example .env        # then uncomment DB_DRIVER=pglite
 npm start
 ```
+
+### In GitHub Codespaces (Docker in the browser)
+
+If Docker is not available on your machine, a codespace already has it.
+
+1. On the repository page, click **Code → Codespaces → Create codespace on main**.
+2. In the terminal at the bottom of the codespace, run:
+
+   ```bash
+   cp .env.example .env
+   docker compose up --build -d --wait
+   ```
+
+3. When port 3000 is offered, click **Open in Browser** (or use the **Ports** tab).
+4. Stop with `docker compose down`, then stop the codespace from
+   https://github.com/codespaces so it does not use up free hours.
 
 ## How to see the results of the three queries
 
@@ -176,4 +193,4 @@ Dockerfile, docker-compose.yml, .env.example
 4. Pagination on `GET /customers/{id}/transfers`.
 5. Versioned database migrations instead of one `schema.sql`.
 6. Structured logs and request ids.
-7. Editing and removing recipients, and paging for long transfer lists on the web page.
+7. Editing and removing recipients on the web page.
