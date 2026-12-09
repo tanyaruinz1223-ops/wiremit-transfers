@@ -15,7 +15,7 @@ are enforced twice, once in the API (clear error messages) and once in the
 database (constraints), and the tests run against the real `schema.sql`.
 
 I also added a **simple web page** at http://localhost:3000/ to create, view,
-filter and cancel transfers, because I have web experience and it makes the
+filter and cancel transfers and to add recipients, because I have web experience and it makes the
 service easy to try. It is one plain HTML file with no build step, and it shows
 the API's own error messages, so all the checking stays in the API.
 
@@ -75,6 +75,7 @@ image, starts the stack with Docker Compose, calls the API and runs
 | `GET /customers/{id}/transfers` | A customer's transfers, newest first. Optional `?status=` filter |
 | `GET /customers` | Extra, for the web page: list of customers |
 | `GET /customers/{id}/recipients` | Extra, for the web page: a customer's recipients, or 404 |
+| `POST /customers/{id}/recipients` | Extra: adds a recipient. Body: `fullName`, `phone` (international format, e.g. `+263771234567`). Returns 201, 400 or 404 |
 
 Example:
 
@@ -146,7 +147,7 @@ Dockerfile, docker-compose.yml, .env.example
 
 ## Not finished
 
-- No endpoints to create customers or recipients. They come from `seed.sql`.
+- No endpoint to create customers. They come from `seed.sql`. Recipients can be added through the API and the web page.
 - Transfers only move from PENDING to CANCELLED through the API. Nothing marks them PAID or FAILED yet.
 
 ## What I would do next
@@ -157,4 +158,4 @@ Dockerfile, docker-compose.yml, .env.example
 4. Pagination on `GET /customers/{id}/transfers`.
 5. Versioned database migrations instead of one `schema.sql`.
 6. Structured logs and request ids.
-7. A web page for adding customers and recipients, with paging for long transfer lists.
+7. Editing and removing recipients, and paging for long transfer lists on the web page.
