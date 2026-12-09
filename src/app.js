@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { calculateFeeCents, hasAtMostTwoDecimals, toCents, toDollars } from './fee.js';
 
@@ -5,6 +6,7 @@ const MIN_AMOUNT = 10;
 const MAX_AMOUNT = 1000;
 const STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED'];
 const MAX_ID = 2147483647; // largest value a PostgreSQL INTEGER can hold
+const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 // An error that carries the HTTP status code to send back.
 class HttpError extends Error {
@@ -51,6 +53,9 @@ function toTransfer(row) {
 export function createApp(db) {
   const app = express();
   app.use(express.json());
+
+  // Serves the web page in the public folder at http://localhost:3000/
+  app.use(express.static(PUBLIC_DIR));
 
   app.get('/health', async (req, res) => {
     try {
@@ -137,6 +142,26 @@ export function createApp(db) {
       throw new HttpError(404, `transfer ${id} not found`);
     }
     throw new HttpError(409, `transfer ${id} is ${found.rows[0].status} and only PENDING transfers can be cancelled`);
+  });
+
+  // The next two endpoints are extra (not in the brief). The web page uses
+  // them to fill its customer and recipient dropdowns.
+  app.get('/customers', async (req, res) => {
+    const found = await db.query('SELECT id, full_name FROM customers ORDER BY id');
+    res.json(found.rows.map((row) => ({ id: row.id, fullName: row.full_name })));
+  });
+
+  app.get('/customers/:id/recipients', async (req, res) => {
+    const customerId = parseIdParam(req.params.id, 'customer id');
+    const customer = await db.query('SELECT id FROM customers WHERE id = $1', [customerId]);
+    if (customer.rows.length === 0) {
+      throw new HttpError(404, `customer ${customerId} not found`);
+    }
+    const found = await db.query(
+      'SELECT id, full_name, phone FROM recipients WHERE customer_id = $1 ORDER BY id',
+      [customerId],
+    );
+    res.json(found.rows.map((row) => ({ id: row.id, fullName: row.full_name, phone: row.phone })));
   });
 
   app.get('/customers/:id/transfers', async (req, res) => {
