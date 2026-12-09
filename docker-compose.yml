@@ -1,0 +1,47 @@
+# Starts the database and the API with:  docker compose up --build
+#
+# Settings come from a .env file (copy .env.example). The values after ":-"
+# are local development defaults so the stack also starts without a .env file.
+# They are placeholders, not real credentials.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-wiremit}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local_dev_only}
+      POSTGRES_DB: ${DB_NAME:-transfers}
+    volumes:
+      # Files in this folder run once, in name order, when the database is first created.
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # -h localhost: only passes once the schema and sample data have loaded.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-wiremit}
+      DB_PASSWORD: ${DB_PASSWORD:-local_dev_only}
+      DB_NAME: ${DB_NAME:-transfers}
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db_data:
