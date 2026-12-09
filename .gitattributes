@@ -1,0 +1,2 @@
+# Keep Unix line endings so the files behave the same inside Linux containers.
+* text=auto eol=lf
