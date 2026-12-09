@@ -15,6 +15,8 @@ services:
       # Files in this folder run once, in name order, when the database is first created.
       - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      # Not run automatically. Available so the queries can be run with psql -f /queries.sql
+      - ./queries.sql:/queries.sql:ro
       - db_data:/var/lib/postgresql/data
     healthcheck:
       # -h localhost: only passes once the schema and sample data have loaded.

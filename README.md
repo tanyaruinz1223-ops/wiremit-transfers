@@ -46,6 +46,21 @@ cp .env.example .env        # then uncomment DB_DRIVER=pglite
 npm start
 ```
 
+## How to see the results of the three queries
+
+With Docker running, this runs `queries.sql` against the live database, so it
+includes any transfers you created through the API or the web page:
+
+```bash
+docker compose exec db psql -U wiremit -d transfers -f /queries.sql
+```
+
+(Use your own `DB_USER` and `DB_NAME` if you changed them in `.env`.)
+
+Without Docker, `npm run queries` prints the same three results as tables.
+With `DB_DRIVER=pglite` it uses a fresh copy of the sample data, so it does not
+see transfers created in a running API.
+
 ## How to run the tests
 
 ```bash
@@ -120,6 +135,7 @@ src/fee.js            fee calculation
 src/app.js            the API routes and validation
 src/db.js             database connection, settings from environment variables
 src/server.js         starts the HTTP server
+scripts/queries.js    prints the results of queries.sql (npm run queries)
 public/index.html     the web page (HTML, CSS and plain JavaScript)
 test/                 automated tests
 Dockerfile, docker-compose.yml, .env.example
