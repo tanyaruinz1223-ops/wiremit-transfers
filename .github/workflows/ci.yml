@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Unit and API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  docker:
+    name: Docker Compose smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create .env from the example
+        run: cp .env.example .env
+
+      - name: Start the API and the database
+        run: docker compose up --build --detach --wait
+
+      - name: Health check
+        run: curl --fail --silent http://localhost:3000/health
+
+      - name: Create a transfer against real PostgreSQL
+        run: |
+          curl --fail --silent -X POST http://localhost:3000/transfers \
+            -H "Content-Type: application/json" \
+            -d '{"customerId": 1, "recipientId": 1, "amount": 100}'
+
+      - name: Run queries.sql against real PostgreSQL
+        run: docker compose exec -T db psql -v ON_ERROR_STOP=1 -U wiremit -d transfers < queries.sql
+
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes
