@@ -151,10 +151,14 @@ export function createApp(db) {
   });
 
   // The next three endpoints are extra (not in the brief). The web page uses
-  // them to fill its dropdowns and to let a customer add a new recipient.
-  app.get('/customers', async (req, res) => {
-    const found = await db.query('SELECT id, full_name FROM customers ORDER BY id');
-    res.json(found.rows.map((row) => ({ id: row.id, fullName: row.full_name })));
+  // them to show the customer's name, fill the recipient dropdown and add a new recipient.
+  app.get('/customers/:id', async (req, res) => {
+    const customerId = parseIdParam(req.params.id, 'customer id');
+    const found = await db.query('SELECT id, full_name FROM customers WHERE id = $1', [customerId]);
+    if (found.rows.length === 0) {
+      throw new HttpError(404, `customer ${customerId} not found`);
+    }
+    res.json({ id: found.rows[0].id, fullName: found.rows[0].full_name });
   });
 
   app.get('/customers/:id/recipients', async (req, res) => {

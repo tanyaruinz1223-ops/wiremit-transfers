@@ -191,10 +191,15 @@ describe('web page and the endpoints it uses', () => {
     assert.match(res.headers['content-type'], /text\/html/);
   });
 
-  test('GET /customers lists customers', async () => {
-    const res = await request(app).get('/customers');
+  test('GET /customers/:id returns one customer', async () => {
+    const res = await request(app).get('/customers/1');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.body.map((c) => c.fullName), ['Test Customer One', 'Test Customer Two']);
+    assert.deepEqual(res.body, { id: 1, fullName: 'Test Customer One' });
+  });
+
+  test('GET /customers/:id returns 404 for a customer that does not exist', async () => {
+    const res = await request(app).get('/customers/999');
+    assert.equal(res.status, 404);
   });
 
   test('GET /customers/:id/recipients lists only that customer\'s recipients', async () => {
