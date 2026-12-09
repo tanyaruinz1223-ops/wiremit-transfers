@@ -88,17 +88,14 @@
 </head>
 <body>
   <header>
-    <h1>Transfers</h1>
-    <p>Send USD to a saved recipient. Fee: 3% of the amount, minimum USD 2.00.</p>
+    <h1 id="greeting">Transfers</h1>
+    <p>Send USD to your saved recipients. Fee: 3% of the amount, minimum USD 2.00.</p>
   </header>
 
   <main>
     <section>
       <h2>New transfer</h2>
       <form id="transfer-form">
-        <label for="customer">Customer</label>
-        <select id="customer"></select>
-
         <label for="recipient">Recipient</label>
         <select id="recipient"></select>
 
@@ -126,7 +123,7 @@
 
     <section>
       <div class="toolbar">
-        <h2 id="list-title">Transfers</h2>
+        <h2>Your transfers</h2>
         <select id="status-filter" aria-label="Filter by status">
           <option value="">All statuses</option>
           <option value="PENDING">Pending</option>
@@ -153,13 +150,15 @@
   </main>
 
   <script>
-    const customerSelect = document.getElementById('customer');
+    // There is no login yet (see the README), so the page acts as one customer.
+    // That is customer 1 unless the address says otherwise, e.g. /?customer=2
+    const customerId = Number(new URLSearchParams(location.search).get('customer') || 1);
+    const greeting = document.getElementById('greeting');
     const recipientSelect = document.getElementById('recipient');
     const amountInput = document.getElementById('amount');
     const statusFilter = document.getElementById('status-filter');
     const transfersBody = document.getElementById('transfers');
     const messageBox = document.getElementById('message');
-    const listTitle = document.getElementById('list-title');
 
     // Calls the API and returns the JSON. If the API answers with an error
     // status, throws an Error that carries the API's own message.
@@ -200,23 +199,20 @@
       }
     }
 
-    async function loadCustomers() {
-      const customers = await api('/customers');
-      fillSelect(customerSelect, customers, (c) => c.fullName);
+    async function loadCustomer() {
+      const customer = await api(`/customers/${customerId}`);
+      greeting.textContent = `Hi, ${customer.fullName}`;
     }
 
     async function loadRecipients() {
-      const recipients = await api(`/customers/${customerSelect.value}/recipients`);
+      const recipients = await api(`/customers/${customerId}/recipients`);
       fillSelect(recipientSelect, recipients, (r) => `${r.fullName} (${r.phone})`);
     }
 
     async function loadTransfers() {
-      const customerName = customerSelect.selectedOptions[0].textContent;
-      listTitle.textContent = `${customerName}'s transfers`;
-
       const status = statusFilter.value;
       const query = status ? `?status=${status}` : '';
-      const transfers = await api(`/customers/${customerSelect.value}/transfers${query}`);
+      const transfers = await api(`/customers/${customerId}/transfers${query}`);
 
       transfersBody.replaceChildren();
       if (transfers.length === 0) {
@@ -272,7 +268,7 @@
         const transfer = await api('/transfers', {
           method: 'POST',
           body: JSON.stringify({
-            customerId: Number(customerSelect.value),
+            customerId,
             recipientId: Number(recipientSelect.value),
             amount: amountInput.value.trim() === '' ? null : Number(amountInput.value),
           }),
@@ -292,7 +288,7 @@
     document.getElementById('recipient-form').addEventListener('submit', async (event) => {
       event.preventDefault();
       try {
-        const recipient = await api(`/customers/${customerSelect.value}/recipients`, {
+        const recipient = await api(`/customers/${customerId}/recipients`, {
           method: 'POST',
           body: JSON.stringify({
             fullName: recipientNameInput.value,
@@ -310,18 +306,11 @@
       }
     });
 
-    customerSelect.addEventListener('change', async () => {
-      showMessage('', '');
-      showMessage('', '', recipientMessageBox);
-      await loadRecipients();
-      await loadTransfers();
-    });
-
     statusFilter.addEventListener('change', loadTransfers);
 
     async function start() {
       try {
-        await loadCustomers();
+        await loadCustomer();
         await loadRecipients();
         await loadTransfers();
       } catch (err) {

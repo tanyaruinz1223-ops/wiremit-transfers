@@ -14,8 +14,8 @@ wanted wrong data to be impossible to save, not only unlikely. The same rules
 are enforced twice, once in the API (clear error messages) and once in the
 database (constraints), and the tests run against the real `schema.sql`.
 
-I also added a **simple web page** at http://localhost:3000/ to create, view,
-filter and cancel transfers and to add recipients, because I have web experience and it makes the
+I also added a **simple web page** at http://localhost:3000/ where a customer
+can send, view, filter and cancel their transfers and add recipients, because I have web experience and it makes the
 service easy to try. It is one plain HTML file with no build step, and it shows
 the API's own error messages, so all the checking stays in the API.
 
@@ -73,7 +73,7 @@ image, starts the stack with Docker Compose, calls the API and runs
 | `GET /transfers/{id}` | One transfer, or 404 |
 | `PATCH /transfers/{id}/cancel` | Cancels a PENDING transfer. 409 if it is not PENDING, 404 if it does not exist |
 | `GET /customers/{id}/transfers` | A customer's transfers, newest first. Optional `?status=` filter |
-| `GET /customers` | Extra, for the web page: list of customers |
+| `GET /customers/{id}` | Extra, for the web page: one customer's name, or 404 |
 | `GET /customers/{id}/recipients` | Extra, for the web page: a customer's recipients, or 404 |
 | `POST /customers/{id}/recipients` | Extra: adds a recipient. Body: `fullName`, `phone` (international format, e.g. `+263771234567`). Returns 201, 400 or 404 |
 
@@ -141,7 +141,9 @@ Dockerfile, docker-compose.yml, .env.example
 - **`?status=`** is not case sensitive. A value that is not one of the four statuses returns 400.
 - **Sample data dates** are relative to `now()`, so the queries always return
   rows. In the first days of a month, fewer rows fall into "this month" for query (b).
-- **No authentication**, as the brief does not ask for it.
+- **No authentication**, as the brief does not ask for it. Because there is no
+  login, the web page acts as one customer: customer 1 by default, or another
+  one through the address, for example http://localhost:3000/?customer=2.
 - The default password in `docker-compose.yml` is a local placeholder so the
   stack starts with one command. Real settings go in `.env`, which is not committed.
 
