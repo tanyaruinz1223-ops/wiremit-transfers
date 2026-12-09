@@ -9,8 +9,8 @@ jobs:
     name: Unit and API tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -21,7 +21,7 @@ jobs:
     name: Docker Compose smoke test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Create .env from the example
         run: cp .env.example .env
@@ -39,7 +39,7 @@ jobs:
             -d '{"customerId": 1, "recipientId": 1, "amount": 100}'
 
       - name: Run queries.sql against real PostgreSQL
-        run: docker compose exec -T db psql -v ON_ERROR_STOP=1 -U wiremit -d transfers < queries.sql
+        run: docker compose exec -T db psql -v ON_ERROR_STOP=1 -U wiremit -d transfers -f /queries.sql
 
       - name: Show logs if something failed
         if: failure()
