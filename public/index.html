@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transfers</title>
+  <style>
+    :root {
+      --green: #2e9e44;
+      --green-dark: #23803a;
+      --red: #c62828;
+      --border: #dde3e0;
+      --muted: #5f6b66;
+      --bg: #f5f7f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: #1d2522;
+    }
+    header {
+      background: #fff;
+      border-bottom: 3px solid var(--green);
+      padding: 16px 24px;
+    }
+    header h1 { margin: 0; font-size: 1.3rem; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+    main {
+      max-width: 1000px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+    section {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    h2 { margin: 0 0 16px; font-size: 1.05rem; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin: 12px 0 4px; }
+    select, input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+    }
+    button {
+      font: inherit;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 14px;
+      cursor: pointer;
+    }
+    .primary { background: var(--green); color: #fff; width: 100%; margin-top: 16px; font-weight: 600; }
+    .primary:hover { background: var(--green-dark); }
+    .cancel { background: #fff; color: var(--red); border: 1px solid var(--red); padding: 4px 10px; font-size: 0.85rem; }
+    .hint { color: var(--muted); font-size: 0.8rem; margin-top: 4px; }
+    .message { margin-top: 14px; padding: 10px 12px; border-radius: 6px; font-size: 0.9rem; }
+    .message.error { background: #fdecea; color: var(--red); }
+    .message.success { background: #e8f5ea; color: var(--green-dark); }
+    .message:empty { display: none; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .toolbar h2 { margin: 0; }
+    .toolbar select { width: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    td.money { text-align: right; font-variant-numeric: tabular-nums; }
+    th.money { text-align: right; }
+    .status { font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
+    .status.PENDING { background: #fff4d6; color: #8a6100; }
+    .status.PAID { background: #e8f5ea; color: var(--green-dark); }
+    .status.FAILED { background: #fdecea; color: var(--red); }
+    .status.CANCELLED { background: #eceff1; color: #546e7a; }
+    .empty { color: var(--muted); text-align: center; padding: 24px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Transfers</h1>
+    <p>Send USD to a saved recipient. Fee: 3% of the amount, minimum USD 2.00.</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>New transfer</h2>
+      <form id="transfer-form">
+        <label for="customer">Customer</label>
+        <select id="customer"></select>
+
+        <label for="recipient">Recipient</label>
+        <select id="recipient"></select>
+
+        <label for="amount">Amount (USD)</label>
+        <input id="amount" type="text" inputmode="decimal" placeholder="e.g. 100.00">
+        <p class="hint">Between 10.00 and 1,000.00. The fee and total are worked out by the API.</p>
+
+        <button class="primary" type="submit">Send transfer</button>
+      </form>
+      <div id="message" class="message"></div>
+    </section>
+
+    <section>
+      <div class="toolbar">
+        <h2 id="list-title">Transfers</h2>
+        <select id="status-filter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="PAID">Paid</option>
+          <option value="FAILED">Failed</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Date</th>
+            <th class="money">Amount</th>
+            <th class="money">Fee</th>
+            <th class="money">Total</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="transfers"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const customerSelect = document.getElementById('customer');
+    const recipientSelect = document.getElementById('recipient');
+    const amountInput = document.getElementById('amount');
+    const statusFilter = document.getElementById('status-filter');
+    const transfersBody = document.getElementById('transfers');
+    const messageBox = document.getElementById('message');
+    const listTitle = document.getElementById('list-title');
+
+    // Calls the API and returns the JSON. If the API answers with an error
+    // status, throws an Error that carries the API's own message.
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        throw new Error(body.error || `request failed with status ${res.status}`);
+      }
+      return body;
+    }
+
+    function showMessage(text, type) {
+      messageBox.textContent = text;
+      messageBox.className = `message ${type}`;
+    }
+
+    function money(value) {
+      return value.toFixed(2);
+    }
+
+    // Fills a <select> with options. textContent is used (not innerHTML) so
+    // names from the database can never be run as HTML.
+    function fillSelect(select, items, label) {
+      select.replaceChildren();
+      for (const item of items) {
+        const option = document.createElement('option');
+        option.value = item.id;
+        option.textContent = label(item);
+        select.append(option);
+      }
+    }
+
+    async function loadCustomers() {
+      const customers = await api('/customers');
+      fillSelect(customerSelect, customers, (c) => c.fullName);
+    }
+
+    async function loadRecipients() {
+      const recipients = await api(`/customers/${customerSelect.value}/recipients`);
+      fillSelect(recipientSelect, recipients, (r) => `${r.fullName} (${r.phone})`);
+    }
+
+    async function loadTransfers() {
+      const customerName = customerSelect.selectedOptions[0].textContent;
+      listTitle.textContent = `${customerName}'s transfers`;
+
+      const status = statusFilter.value;
+      const query = status ? `?status=${status}` : '';
+      const transfers = await api(`/customers/${customerSelect.value}/transfers${query}`);
+
+      transfersBody.replaceChildren();
+      if (transfers.length === 0) {
+        const row = transfersBody.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 7;
+        cell.className = 'empty';
+        cell.textContent = 'No transfers yet.';
+        return;
+      }
+
+      for (const t of transfers) {
+        const row = transfersBody.insertRow();
+        row.insertCell().textContent = t.id;
+        row.insertCell().textContent = new Date(t.createdAt).toLocaleString();
+        for (const value of [t.amount, t.fee, t.total]) {
+          const cell = row.insertCell();
+          cell.className = 'money';
+          cell.textContent = money(value);
+        }
+
+        const badge = document.createElement('span');
+        badge.className = `status ${t.status}`;
+        badge.textContent = t.status;
+        row.insertCell().append(badge);
+
+        const actionCell = row.insertCell();
+        if (t.status === 'PENDING') {
+          const button = document.createElement('button');
+          button.className = 'cancel';
+          button.textContent = 'Cancel';
+          button.addEventListener('click', () => cancelTransfer(t.id));
+          actionCell.append(button);
+        }
+      }
+    }
+
+    async function cancelTransfer(id) {
+      try {
+        await api(`/transfers/${id}/cancel`, { method: 'PATCH' });
+        showMessage(`Transfer #${id} cancelled.`, 'success');
+      } catch (err) {
+        showMessage(err.message, 'error');
+      }
+      await loadTransfers();
+    }
+
+    document.getElementById('transfer-form').addEventListener('submit', async (event) => {
+      event.preventDefault(); // stop the browser from reloading the page
+      try {
+        // The amount is sent exactly as typed (as a number). The API does all
+        // the checking, so the page shows the API's own error messages.
+        const transfer = await api('/transfers', {
+          method: 'POST',
+          body: JSON.stringify({
+            customerId: Number(customerSelect.value),
+            recipientId: Number(recipientSelect.value),
+            amount: amountInput.value.trim() === '' ? null : Number(amountInput.value),
+          }),
+        });
+        showMessage(
+          `Transfer #${transfer.id} created: ${money(transfer.amount)} + ${money(transfer.fee)} fee = ${money(transfer.total)} USD`,
+          'success',
+        );
+        amountInput.value = '';
+        statusFilter.value = '';
+        await loadTransfers();
+      } catch (err) {
+        showMessage(err.message, 'error');
+      }
+    });
+
+    customerSelect.addEventListener('change', async () => {
+      showMessage('', '');
+      await loadRecipients();
+      await loadTransfers();
+    });
+
+    statusFilter.addEventListener('change', loadTransfers);
+
+    async function start() {
+      try {
+        await loadCustomers();
+        await loadRecipients();
+        await loadTransfers();
+      } catch (err) {
+        showMessage(`Could not load data: ${err.message}`, 'error');
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>

@@ -14,7 +14,12 @@ wanted wrong data to be impossible to save, not only unlikely. The same rules
 are enforced twice, once in the API (clear error messages) and once in the
 database (constraints), and the tests run against the real `schema.sql`.
 
-Docker and CI are covered at a working level. I did not build a web or mobile screen.
+I also added a **simple web page** at http://localhost:3000/ to create, view,
+filter and cancel transfers, because I have web experience and it makes the
+service easy to try. It is one plain HTML file with no build step, and it shows
+the API's own error messages, so all the checking stays in the API.
+
+Docker and CI are covered at a working level.
 
 ## How to start the service
 
@@ -26,7 +31,7 @@ docker compose up --build
 ```
 
 This starts PostgreSQL, loads `schema.sql` and `seed.sql`, and starts the API on
-http://localhost:3000.
+http://localhost:3000. Open that address in a browser for the web page.
 
 To start again with a fresh database: `docker compose down --volumes`.
 
@@ -52,7 +57,7 @@ No database is needed. The tests load `schema.sql` into an in-memory PostgreSQL
 (PGlite), so they also check the constraints and the SQL in `queries.sql`.
 
 - `test/fee.test.js`: the fee function, including the five cases from the brief
-- `test/api.test.js`: all five endpoints, including invalid input
+- `test/api.test.js`: all the endpoints, including invalid input, and that the web page is served
 - `test/sql.test.js`: the sample data, the three queries and the database constraints
 
 GitHub Actions runs these on every push. A second CI job builds the Docker
@@ -68,6 +73,8 @@ image, starts the stack with Docker Compose, calls the API and runs
 | `GET /transfers/{id}` | One transfer, or 404 |
 | `PATCH /transfers/{id}/cancel` | Cancels a PENDING transfer. 409 if it is not PENDING, 404 if it does not exist |
 | `GET /customers/{id}/transfers` | A customer's transfers, newest first. Optional `?status=` filter |
+| `GET /customers` | Extra, for the web page: list of customers |
+| `GET /customers/{id}/recipients` | Extra, for the web page: a customer's recipients, or 404 |
 
 Example:
 
@@ -112,6 +119,7 @@ src/fee.js            fee calculation
 src/app.js            the API routes and validation
 src/db.js             database connection, settings from environment variables
 src/server.js         starts the HTTP server
+public/index.html     the web page (HTML, CSS and plain JavaScript)
 test/                 automated tests
 Dockerfile, docker-compose.yml, .env.example
 .github/workflows/ci.yml
@@ -138,7 +146,6 @@ Dockerfile, docker-compose.yml, .env.example
 
 ## Not finished
 
-- No web page or Flutter screen.
 - No endpoints to create customers or recipients. They come from `seed.sql`.
 - Transfers only move from PENDING to CANCELLED through the API. Nothing marks them PAID or FAILED yet.
 
@@ -150,4 +157,4 @@ Dockerfile, docker-compose.yml, .env.example
 4. Pagination on `GET /customers/{id}/transfers`.
 5. Versioned database migrations instead of one `schema.sql`.
 6. Structured logs and request ids.
-7. A simple web page for creating and viewing transfers.
+7. A web page for adding customers and recipients, with paging for long transfer lists.
