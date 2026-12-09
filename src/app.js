@@ -6,6 +6,8 @@ const MIN_AMOUNT = 10;
 const MAX_AMOUNT = 1000;
 const STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED'];
 const MAX_ID = 2147483647; // largest value a PostgreSQL INTEGER can hold
+// A "+", then a country code that does not start with 0, then 7 to 14 more digits.
+const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
 const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 // An error that carries the HTTP status code to send back.
@@ -46,6 +48,10 @@ function toTransfer(row) {
     status: row.status,
     createdAt: row.created_at,
   };
+}
+
+function toRecipient(row) {
+  return { id: row.id, fullName: row.full_name, phone: row.phone };
 }
 
 // The app is built by a function that receives the database, so the tests
@@ -144,8 +150,8 @@ export function createApp(db) {
     throw new HttpError(409, `transfer ${id} is ${found.rows[0].status} and only PENDING transfers can be cancelled`);
   });
 
-  // The next two endpoints are extra (not in the brief). The web page uses
-  // them to fill its customer and recipient dropdowns.
+  // The next three endpoints are extra (not in the brief). The web page uses
+  // them to fill its dropdowns and to let a customer add a new recipient.
   app.get('/customers', async (req, res) => {
     const found = await db.query('SELECT id, full_name FROM customers ORDER BY id');
     res.json(found.rows.map((row) => ({ id: row.id, fullName: row.full_name })));
@@ -161,7 +167,34 @@ export function createApp(db) {
       'SELECT id, full_name, phone FROM recipients WHERE customer_id = $1 ORDER BY id',
       [customerId],
     );
-    res.json(found.rows.map((row) => ({ id: row.id, fullName: row.full_name, phone: row.phone })));
+    res.json(found.rows.map(toRecipient));
+  });
+
+  app.post('/customers/:id/recipients', async (req, res) => {
+    const customerId = parseIdParam(req.params.id, 'customer id');
+    const { fullName, phone } = req.body ?? {};
+
+    if (typeof fullName !== 'string' || fullName.trim().length < 2 || fullName.trim().length > 100) {
+      throw new HttpError(400, 'fullName is required and must be 2 to 100 characters');
+    }
+    // Spaces are allowed when typing (+263 77 123 4567) but are removed before saving.
+    const cleanPhone = typeof phone === 'string' ? phone.replace(/\s+/g, '') : '';
+    if (!PHONE_PATTERN.test(cleanPhone)) {
+      throw new HttpError(400, 'phone is required in international format, for example +263771234567');
+    }
+
+    const customer = await db.query('SELECT id FROM customers WHERE id = $1', [customerId]);
+    if (customer.rows.length === 0) {
+      throw new HttpError(404, `customer ${customerId} not found`);
+    }
+
+    const inserted = await db.query(
+      `INSERT INTO recipients (customer_id, full_name, phone)
+       VALUES ($1, $2, $3)
+       RETURNING id, full_name, phone`,
+      [customerId, fullName.trim(), cleanPhone],
+    );
+    res.status(201).json(toRecipient(inserted.rows[0]));
   });
 
   app.get('/customers/:id/transfers', async (req, res) => {

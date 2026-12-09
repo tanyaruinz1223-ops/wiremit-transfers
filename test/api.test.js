@@ -208,3 +208,42 @@ describe('web page and the endpoints it uses', () => {
     assert.equal(res.status, 404);
   });
 });
+
+describe('POST /customers/:id/recipients', () => {
+  test('adds a recipient that can then receive a transfer', async () => {
+    const res = await request(app)
+      .post('/customers/1/recipients')
+      .send({ fullName: '  New Recipient ', phone: '+263 77 123 4567' });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.fullName, 'New Recipient');
+    assert.equal(res.body.phone, '+263771234567');
+
+    const transfer = await request(app)
+      .post('/transfers')
+      .send({ customerId: 1, recipientId: res.body.id, amount: 100 });
+    assert.equal(transfer.status, 201);
+  });
+
+  const invalidBodies = [
+    ['missing name', { phone: '+263771234567' }, /fullName/],
+    ['name too short', { fullName: 'A', phone: '+263771234567' }, /fullName/],
+    ['missing phone', { fullName: 'New Recipient' }, /phone/],
+    ['phone without +', { fullName: 'New Recipient', phone: '0771234567' }, /phone/],
+    ['phone with letters', { fullName: 'New Recipient', phone: '+26377abc4567' }, /phone/],
+  ];
+
+  for (const [name, body, expectedMessage] of invalidBodies) {
+    test(`returns 400 for ${name}`, async () => {
+      const res = await request(app).post('/customers/1/recipients').send(body);
+      assert.equal(res.status, 400);
+      assert.match(res.body.error, expectedMessage);
+    });
+  }
+
+  test('returns 404 when the customer does not exist', async () => {
+    const res = await request(app)
+      .post('/customers/999/recipients')
+      .send({ fullName: 'New Recipient', phone: '+263771234567' });
+    assert.equal(res.status, 404);
+  });
+});
